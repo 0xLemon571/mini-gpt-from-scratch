@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.egg-info/
+
+# Data and artefacts (reproducible via scripts)
+data/*.txt
+checkpoints/*
+!checkpoints/.gitkeep
+
+# Secrets (never commit)
+.env
+.env.*
+*.pem
+*.key
+
+# Local-only agent and Claude Code folders (never committed)
+.agent/
+.claude/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

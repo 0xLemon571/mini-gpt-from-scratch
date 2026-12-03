@@ -1,0 +1,6 @@
+# Tested with Python 3.12.9 on macOS (Apple M2, MPS backend)
+torch>=2.2
+numpy>=1.26
+pyyaml>=6.0
+matplotlib>=3.8
+pytest>=8.0

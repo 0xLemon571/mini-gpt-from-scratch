@@ -1,0 +1,10 @@
+[project]
+name = "mini-gpt-from-scratch"
+version = "0.1.0"
+description = "A small decoder-only GPT implemented from scratch in PyTorch, for learning Transformer internals."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["slow: end-to-end tests that train a tiny model (still < 1 min on CPU)"]
