@@ -45,3 +45,9 @@ Brought forward from Saturday at the user's request.
 - Started `docs/architecture.md` for the stages built so far (tokenizer, data, embeddings, single head). Shapes and
   parameter counts were measured by running the code: embeddings 82,432 params, one head 49,152 params.
 - Tests: 34 passed. No commit (window opens 05:42 IST).
+
+### Cron tick, Fri 4 Dec 08:44
+- Friday scope (and Saturday's, brought forward) is done; the next task (multi-head attention) is Sunday's, so it was not started.
+- Added `README.md` covering only what exists: overview, implemented components, setup, tests, roadmap. It states
+  explicitly that there are no training results yet.
+- Tests: 34 passed. The 10:44 tick skipped the commit (3h59m50s since the last one); committed at 12:15 IST.
