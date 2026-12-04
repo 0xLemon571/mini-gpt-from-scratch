@@ -1,8 +1,8 @@
 # Architecture
 
 > **Status:** in progress. This document covers only the stages implemented so far (tokenizer, data pipeline,
-> embeddings, single-head attention). Multi-head attention, the Transformer block, the full model, training and
-> generation will be added as they are built. Shapes below use the default config (`config/default.yaml`) and were
+> embeddings, single-head and multi-head attention). The Transformer block, the full model, training and generation
+> will be added as they are built. Shapes below use the default config (`config/default.yaml`) and were
 > checked by running the code.
 
 Notation: `B` batch size, `T` sequence length (≤ `block_size`), `C` embedding size `n_embd`, `V` vocabulary size,
@@ -100,3 +100,34 @@ still sum to 1. Zeroing *after* the softmax would leave rows that no longer sum 
 
 **Proof of causality.** `test_changing_future_tokens_does_not_change_past_outputs` replaces every input after position
 `t` with large random values and checks the outputs at positions `0..t` are unchanged, for every `t`.
+
+## 5. Multi-head causal self-attention: `src/model/attention.py`
+
+`h = 4` heads of size `d = C / h = 64` run in parallel. No Python loop is needed: one fused projection produces Q, K and
+V for every head, and a reshape turns the head index into a batch dimension.
+
+| step | operation | shape |
+|---|---|---|
+| fused projection | `x W_qkv` | `(B, T, C)` → `(B, T, 3C)` |
+| split | Q, K, V | 3 × `(B, T, C)` |
+| split heads | `view(B, T, h, d).transpose(1, 2)` | 3 × `(B, h, T, d)` |
+| attention (per head, batched) | `softmax(QKᵀ/√d + mask) V` | scores `(B, h, T, T)`, out `(B, h, T, d)` |
+| concatenate heads | `transpose(1, 2).view(B, T, C)` | `(B, T, C)` |
+| output projection + dropout | `W_o`, bias included | `(B, T, C)` |
+
+Measured at the default config on MPS: input `(32, 256, 256)`, output `(32, 256, 256)`, attention weights
+`(32, 4, 256, 256)`, and **262,400 parameters** (`3C² + C² + C`).
+
+**Why several heads instead of one wide head?** One softmax per position gives one distribution over the past. With 4
+heads, a position can attend in 4 different ways at once (for example, one head to the previous character and one to
+the start of the current word), at the same cost as a single 256-wide head.
+
+**Why `W_o`?** After concatenation, each block of 64 features comes from exactly one head. `W_o` mixes them, so later
+layers see combinations of what different heads found.
+
+**Correctness checks** (`tests/test_multihead_attention.py`):
+- The fused layer equals 4 independent `SelfAttentionHead`s built from the matching weight rows, concatenated and
+  passed through `W_o`. This proves the reshape is exactly concatenation.
+- It agrees with `torch.nn.MultiheadAttention` given the same weights (a test oracle only).
+- The future-token leak test passes for every position, and every head's attention rows sum to 1.
+- `n_embd` not divisible by `n_head` raises an error.

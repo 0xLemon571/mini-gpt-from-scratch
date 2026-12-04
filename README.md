@@ -4,8 +4,8 @@ A small decoder-only GPT, written in PyTorch to understand how Transformers work
 block and model are implemented by hand. PyTorch provides tensors, autograd, `nn.Linear`/`nn.Embedding` and the optimizer.
 
 > **Status: work in progress (week of 4–10 Dec 2026).** Built and tested so far: the tokenizer, data pipeline,
-> embeddings and a single causal attention head. Multi-head attention, the Transformer block, the full model, training
-> and generation are next. There are **no training results yet**; this README will only report numbers produced by
+> embeddings and causal multi-head self-attention. The Transformer block, the full model, training and generation are
+> next. There are **no training results yet**; this README will only report numbers produced by
 > running the code.
 
 ## What it is
@@ -40,6 +40,7 @@ is in [`docs/architecture.md`](docs/architecture.md), and the reasoning behind e
 | Data pipeline | `src/data/dataset.py` | contiguous 90/10 split, random `(x, y)` batches where `y` is `x` shifted by one |
 | Embeddings | `src/model/embeddings.py` | token table + learned (default) or sinusoidal positions |
 | Causal self-attention head | `src/model/attention.py` | `softmax(QKᵀ/√d + mask) V`, written out by hand |
+| Multi-head self-attention | `src/model/attention.py` | 4 heads in parallel via one fused QKV projection, concatenation, output projection |
 
 ## Setup
 
@@ -58,7 +59,7 @@ python scripts/download_data.py      # fetches Tiny Shakespeare and verifies its
 python -m pytest -q
 ```
 
-The suite currently has 34 tests. Some worth reading:
+The suite currently has 44 tests. Some worth reading:
 
 - `tests/test_attention.py::test_changing_future_tokens_does_not_change_past_outputs`: scrambles every token after
   position *t* and checks the outputs at positions ≤ *t* do not change. This is the causal-mask guarantee.
@@ -71,7 +72,7 @@ The suite currently has 34 tests. Some worth reading:
 - [x] Tokenizer and data pipeline
 - [x] Token and positional embeddings
 - [x] Single-head causal self-attention
-- [ ] Multi-head attention
+- [x] Multi-head attention
 - [ ] Transformer block (pre-norm, MLP, residuals)
 - [ ] GPT model, training loop, checkpoints
 - [ ] Autoregressive generation (temperature, top-k)

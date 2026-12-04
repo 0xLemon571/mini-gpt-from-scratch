@@ -51,3 +51,35 @@ Brought forward from Saturday at the user's request.
 - Added `README.md` covering only what exists: overview, implemented components, setup, tests, roadmap. It states
   explicitly that there are no training results yet.
 - Tests: 34 passed. The 10:44 tick skipped the commit (3h59m50s since the last one); committed at 12:15 IST.
+
+### Fri 4 Dec 12:16 (user said "continue")
+- Committed the README as `d3f9165` (12:16 IST): today's third commit.
+- Multi-head attention brought forward from Sunday at the user's request:
+  `MultiHeadSelfAttention` in `src/model/attention.py` (fused QKV, split heads, batched attention, concat, `W_o`).
+- At the default config on MPS: output `(32, 256, 256)`, attention `(32, 4, 256, 256)`, 262,400 parameters.
+- Tests: 44 passed. Key new test: fused multi-head == 4 independent heads concatenated + `W_o`.
+- Docs: architecture.md section 5, README components/roadmap, DECISIONS D-008, D-009.
+- Commit: held for the Friday cap; committed Sat 5 Dec 00:44 IST as Saturday's first commit.
+
+### End of day report: Fri 4 Dec
+
+| status | items |
+|---|---|
+| **Completed** | env + data (`dc1355e`); tokenizer + data pipeline (`dc1355e`); embeddings + single-head attention (`4c93ee5`); README (`d3f9165`); multi-head attention (built and tested, not yet committed) |
+| **In progress** | `docs/architecture.md` (sections 1–5 of the planned 9) |
+| **Blocked** | none |
+| **Not started** | Transformer block, GPT model, trainer, generation, experiments, plots, LinkedIn caption, Canva carousel |
+
+- Commits today: `dc1355e` 01:42, `4c93ee5` 06:44, `d3f9165` 12:16 (daily cap of 3 reached).
+- Tests: 44 passed at the last run (20:44).
+- Problems: one wrong tokenizer test input (fixed); the 10:44 tick fired 10 s before the 4 h window (commit deferred).
+- Schedule: about 2 days ahead (Sunday's multi-head work done). Open question to the user: pull the Transformer block
+  forward, or use the slack for extra tests and attention visualisations.
+- Next: commit multi-head attention as Saturday's first commit (after 00:00).
+
+## Sat 5 Dec 2026 (Day 2)
+
+**Planned (original schedule):** embeddings and attention. This was already done on Friday, so Saturday is slack time
+until the user decides whether to pull the Transformer block forward.
+
+- 00:44: committed multi-head attention (44 tests passing).

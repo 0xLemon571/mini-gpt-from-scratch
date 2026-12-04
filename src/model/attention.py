@@ -69,3 +69,46 @@ class SelfAttentionHead(nn.Module):
         out, attn = scaled_dot_product_attention(q, k, v, self.mask[:T, :T], self.dropout)
         self.last_attn = attn.detach()
         return out  # (B, T, hs)
+
+
+class MultiHeadSelfAttention(nn.Module):
+    """``n_head`` causal heads computed in parallel, concatenated, then projected.
+
+    Shapes (h = n_head, d = C / h):
+        x                       (B, T, C)
+        qkv = x W_qkv           (B, T, 3C)      one matmul for Q, K, V of all heads
+        split + reshape         (B, h, T, d)    x3; the head becomes a batch dim
+        attention per head      (B, h, T, d)    scores are (B, h, T, T)
+        transpose + reshape     (B, T, C)       concatenation of the h heads
+        output projection W_o   (B, T, C)       lets heads' outputs mix
+
+    Mathematically identical to running h separate ``SelfAttentionHead``s
+    and ``torch.cat``-ing their outputs (tested), but without a Python loop.
+    """
+
+    def __init__(self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0, bias: bool = False):
+        super().__init__()
+        if n_embd % n_head != 0:
+            raise ValueError(f"n_embd ({n_embd}) must be divisible by n_head ({n_head})")
+        self.n_head = n_head
+        self.head_dim = n_embd // n_head
+        self.block_size = block_size
+        self.qkv = nn.Linear(n_embd, 3 * n_embd, bias=bias)
+        self.proj = nn.Linear(n_embd, n_embd, bias=True)
+        self.attn_dropout = nn.Dropout(dropout)
+        self.resid_dropout = nn.Dropout(dropout)
+        self.register_buffer("mask", causal_mask(block_size), persistent=False)
+        self.last_attn: torch.Tensor | None = None  # (B, h, T, T), for visualisation
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        B, T, C = x.shape
+        if T > self.block_size:
+            raise ValueError(f"sequence length {T} exceeds block_size {self.block_size}")
+        q, k, v = self.qkv(x).split(C, dim=-1)  # each (B, T, C)
+        # (B, T, C) -> (B, T, h, d) -> (B, h, T, d)
+        q, k, v = (t.view(B, T, self.n_head, self.head_dim).transpose(1, 2) for t in (q, k, v))
+        out, attn = scaled_dot_product_attention(q, k, v, self.mask[:T, :T], self.attn_dropout)
+        self.last_attn = attn.detach()
+        # (B, h, T, d) -> (B, T, h, d) -> (B, T, C): heads laid side by side = concatenation
+        out = out.transpose(1, 2).contiguous().view(B, T, C)
+        return self.resid_dropout(self.proj(out))
