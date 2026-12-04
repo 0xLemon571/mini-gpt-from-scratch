@@ -1,0 +1,102 @@
+# Architecture
+
+> **Status:** in progress. This document covers only the stages implemented so far (tokenizer, data pipeline,
+> embeddings, single-head attention). Multi-head attention, the Transformer block, the full model, training and
+> generation will be added as they are built. Shapes below use the default config (`config/default.yaml`) and were
+> checked by running the code.
+
+Notation: `B` batch size, `T` sequence length (≤ `block_size`), `C` embedding size `n_embd`, `V` vocabulary size,
+`d` head size.
+
+```
+"ROMEO:"  ──tokenizer──▶  ids (B, T)  ──token table──▶ (B, T, C) ─┐
+                                                                  (+)──▶ dropout ──▶ x (B, T, C)
+          positions 0..T-1 ──position table──▶ (T, C) ───────────┘
+                                                                          │
+                                                          causal self-attention head
+                                                                          ▼
+                                                                  (B, T, d)
+```
+
+## 1. Tokenizer: `src/tokenizer/tokenizer.py`
+
+Character-level. The vocabulary is `<unk>` (id 0) plus the sorted set of characters in the training split.
+
+| | value |
+|---|---|
+| distinct characters in Tiny Shakespeare | 65 |
+| vocabulary size `V` | 66 (65 + `<unk>`) |
+| unknown characters in the validation split | 0 |
+
+`encode` maps any unseen character to `<unk>`, and `decode` renders `<unk>` as `U+FFFD`. Why character-level rather
+than BPE: see `DECISIONS.md`, D-002.
+
+## 2. Data pipeline: `src/data/dataset.py`
+
+```
+text (1,115,394 chars) ──split 90/10 (contiguous)──▶ train 1,003,854 | val 111,540 tokens
+get_batch: random start s  →  window ids[s : s+T+1]  →  x = window[:-1], y = window[1:]
+```
+
+| tensor | shape | dtype |
+|---|---|---|
+| `x` (inputs) | `(B, T)` = `(32, 256)` | int64 |
+| `y` (targets) | `(B, T)` | int64 |
+
+`y[b, t]` is the token that follows `x[b, : t+1]`, so one window gives `T` next-token prediction examples. A real
+batch, decoded:
+
+```
+x: 'k mans the wall!\n\nWARWICK:\nO u'
+y: ' mans the wall!\n\nWARWICK:\nO un'
+```
+
+Windows are drawn only from inside one split, so no validation character ever appears in a training batch (tested in
+`tests/test_dataset.py::test_train_and_val_windows_do_not_overlap`).
+
+## 3. Embeddings: `src/model/embeddings.py`
+
+| step | operation | shape |
+|---|---|---|
+| token embedding | row lookup in a `(V, C)` table | `(B, T)` → `(B, T, C)` |
+| positional embedding | rows `0..T-1` of a `(block_size, C)` table | `(T, C)` |
+| sum | broadcast over batch | `(B, T, C)` |
+| dropout | p = 0.1 during training | `(B, T, C)` |
+
+Parameters with the default config: `66·256 + 256·256 = 82,432` (token table + learned position table).
+
+**Why positions at all?** Attention is a weighted average over a set of vectors. Shuffling the input shuffles the
+output the same way, so without position vectors the model cannot tell "to be or not" from "not or be to".
+
+**Learned vs sinusoidal.** Both are implemented (`model.positional` in code):
+
+| | learned (default) | sinusoidal |
+|---|---|---|
+| parameters | `block_size × C` | 0 (fixed buffer) |
+| beyond `block_size` | impossible | defined, though not necessarily useful |
+| used by | GPT-2 | original Transformer (Vaswani et al., 2017) |
+
+The context length is fixed at 256 here, so the sinusoidal advantage (handling longer sequences) never comes into
+play, and learned embeddings are the simpler choice (DECISIONS.md, D-006).
+
+## 4. Causal self-attention, one head: `src/model/attention.py`
+
+| step | formula | shape |
+|---|---|---|
+| projections | `Q = xW_q, K = xW_k, V = xW_v` | each `(B, T, d)`, `d = 64` |
+| scores | `S = QKᵀ / √d` | `(B, T, T)` |
+| causal mask | `S[i, j] = −∞` for `j > i` | `(B, T, T)` |
+| weights | `A = softmax(S)` over the last dim | `(B, T, T)`, each row sums to 1 |
+| output | `A V` | `(B, T, d)` |
+
+Parameters per head: `3 · C · d = 3 · 256 · 64 = 49,152` (no biases; D-007).
+
+**Why √d?** If the entries of `q` and `k` are independent with unit variance, `q·k` has variance `d`. Large scores make
+softmax nearly one-hot, and its gradient vanishes. Dividing by `√d` brings the variance back to about 1 (measured in
+`tests/test_attention.py::test_scaling_keeps_score_variance_near_one`).
+
+**Why `−∞` before the softmax?** `exp(−∞) = 0`, so future positions get exactly zero weight and the remaining weights
+still sum to 1. Zeroing *after* the softmax would leave rows that no longer sum to 1.
+
+**Proof of causality.** `test_changing_future_tokens_does_not_change_past_outputs` replaces every input after position
+`t` with large random values and checks the outputs at positions `0..t` are unchanged, for every `t`.

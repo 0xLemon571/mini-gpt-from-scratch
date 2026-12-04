@@ -20,3 +20,28 @@ Only things that actually happened are recorded here.
 `<unk>`. The code was correct; the test input was fixed.
 
 **Next:** token and positional embeddings, then single-head scaled dot-product attention with a causal mask.
+
+### Milestone 2 (started early, Fri 4 Dec 01:45): embeddings and single-head attention
+
+Brought forward from Saturday at the user's request.
+
+**Completed**
+- `src/model/embeddings.py`: `TokenEmbedding`, `LearnedPositionalEmbedding`, `SinusoidalPositionalEncoding`,
+  `GPTEmbedding` (token + position + dropout, selectable `learned` / `sinusoidal`).
+- `src/model/attention.py`: `causal_mask`, hand-written `scaled_dot_product_attention`, `SelfAttentionHead`
+  (Q/K/V projections, scores / sqrt(d), mask with -inf, softmax, weighted sum of V).
+
+**Tests:** `python -m pytest -q` gave 34 passed (0 skipped), including:
+- causal leak test: scrambling tokens after position t leaves outputs at positions <= t unchanged, for every t;
+- attention rows sum to 1 and the upper triangle is exactly 0;
+- the head matches both a manual formula and `torch.nn.functional.scaled_dot_product_attention` (oracle only);
+- the variance check behind sqrt(d) scaling: raw q·k variance ≈ d, scaled ≈ 1;
+- the same results on MPS and CPU.
+
+**Commit:** committed at the 06:44 IST cron tick (34 tests passing).
+
+### Cron tick, Fri 4 Dec 02:44
+- Next pending task (multi-head attention) is Sunday's scope, more than one day ahead, so it was not started.
+- Started `docs/architecture.md` for the stages built so far (tokenizer, data, embeddings, single head). Shapes and
+  parameter counts were measured by running the code: embeddings 82,432 params, one head 49,152 params.
+- Tests: 34 passed. No commit (window opens 05:42 IST).
