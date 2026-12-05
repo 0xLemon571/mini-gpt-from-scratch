@@ -83,3 +83,7 @@ Brought forward from Saturday at the user's request.
 until the user decides whether to pull the Transformer block forward.
 
 - 00:44: committed multi-head attention (44 tests passing).
+- 02:44: added `src/utils/visualize.py::plot_attention`, a heatmap of attention weights (one panel per head, a shared
+  0–1 single-hue blue scale, masked future cells left blank), plus 7 tests in `tests/test_visualize.py`. The output
+  was rendered and inspected on an untrained model (not saved to the repo, since it shows only the mask, not
+  learning). Tests: 51 passed. Committed at the 06:44 tick (04:44 tick was 10 s short of 4 h).
