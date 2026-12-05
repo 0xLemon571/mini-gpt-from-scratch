@@ -30,7 +30,7 @@ text ─▶ char tokenizer ─▶ token emb + position emb ─▶ 4 × [LN → c
 | vocabulary | 66 (65 characters + `<unk>`) |
 
 All hyperparameters live in [`config/default.yaml`](config/default.yaml). A stage-by-stage walkthrough with tensor shapes
-is in [`docs/architecture.md`](docs/architecture.md), and the reasoning behind each choice is in [`DECISIONS.md`](DECISIONS.md).
+is in [`docs/architecture.md`](docs/architecture.md), along with the reasoning behind each design choice.
 
 ## Implemented components
 
@@ -59,7 +59,7 @@ python scripts/download_data.py      # fetches Tiny Shakespeare and verifies its
 python -m pytest -q
 ```
 
-The suite currently has 44 tests. Some worth reading:
+The suite currently has 51 tests. Some worth reading:
 
 - `tests/test_attention.py::test_changing_future_tokens_does_not_change_past_outputs`: scrambles every token after
   position *t* and checks the outputs at positions ≤ *t* do not change. This is the causal-mask guarantee.

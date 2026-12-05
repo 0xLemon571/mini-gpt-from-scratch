@@ -16,9 +16,11 @@ checkpoints/*
 *.pem
 *.key
 
-# Local-only agent and Claude Code folders (never committed)
+# Local-only agent files and project records (never committed)
 .agent/
 .claude/
+DECISIONS.md
+PROJECT_PROGRESS.md
 
 # OS / editors
 .DS_Store

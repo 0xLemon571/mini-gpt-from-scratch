@@ -29,7 +29,8 @@ Character-level. The vocabulary is `<unk>` (id 0) plus the sorted set of charact
 | unknown characters in the validation split | 0 |
 
 `encode` maps any unseen character to `<unk>`, and `decode` renders `<unk>` as `U+FFFD`. Why character-level rather
-than BPE: see `DECISIONS.md`, D-002.
+than BPE: with only 65 symbols the embedding table is tiny, there is nothing to train, and the tokenizer can be tested
+exhaustively. The cost is longer sequences: 256 tokens cover only 256 characters of text.
 
 ## 2. Data pipeline: `src/data/dataset.py`
 
@@ -77,7 +78,7 @@ output the same way, so without position vectors the model cannot tell "to be or
 | used by | GPT-2 | original Transformer (Vaswani et al., 2017) |
 
 The context length is fixed at 256 here, so the sinusoidal advantage (handling longer sequences) never comes into
-play, and learned embeddings are the simpler choice (DECISIONS.md, D-006).
+play, and learned embeddings are the simpler choice.
 
 ## 4. Causal self-attention, one head: `src/model/attention.py`
 

@@ -5,7 +5,7 @@ reserved for an ``<unk>`` token so that text containing characters never seen
 during training (e.g. an emoji in a user prompt) can still be encoded instead
 of raising an error.
 
-Why character-level for this project (see DECISIONS.md, D-002):
+Why character-level for this project:
 - Tiny Shakespeare is ~1.1M characters with only 65 distinct symbols, so the
   vocabulary is tiny and the embedding/LM-head matrices stay small.
 - There is nothing to train, so the tokenizer can be verified exhaustively and
