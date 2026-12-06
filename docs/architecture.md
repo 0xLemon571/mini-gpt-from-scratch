@@ -170,3 +170,22 @@ Measured at the default config (vocab 66, 4 layers): **3,241,984 parameters** = 
 **Correctness checks** (`tests/test_gpt.py`): logits shape; initial loss within 0.3 of ln(vocab); tying shares storage;
 parameter count matches the formula; no future leak end to end; the model can overfit a single batch (loss falls below
 half its start); the sinusoidal variant runs.
+
+## 8. Training (`src/training/trainer.py`)
+
+Each step: sample a random batch, forward, cross-entropy, backward, clip the gradient norm to 1.0, AdamW step.
+- **LR schedule:** linear warmup for `warmup_steps`, then cosine decay from `learning_rate` to `min_lr` at `max_steps`.
+- **Weight decay** applies to weight matrices only; biases and LayerNorm parameters are excluded.
+- **Evaluation** every `eval_interval` steps averages `eval_iters` batches per split, using the same fixed random batches
+  each time so successive points on the curve are comparable. `best.pt` keeps the lowest validation loss, `last.pt` the
+  latest, and `history.json` the loss curve.
+
+## 9. Generation (`src/generation/generate.py`)
+
+Feed the last `block_size` tokens, take the final position's logits, divide by temperature, keep the top-k logits
+(others set to -inf), softmax, sample, append, repeat. Temperature below 1 sharpens the distribution, above 1 flattens
+it, and 0 is greedy. Top-k cuts the long tail of unlikely characters.
+
+**Tests:** `tests/test_generation.py` (top-k membership, `top_k=1` equals greedy, temperature effect, seeded
+determinism) and `tests/test_smoke.py`, which runs the whole pipeline on a tiny corpus: tokenizer, data, model, training,
+checkpoint reload, generation, decode.
