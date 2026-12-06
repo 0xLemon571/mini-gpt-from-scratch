@@ -4,8 +4,8 @@ A small decoder-only GPT, written in PyTorch to understand how Transformers work
 block and model are implemented by hand. PyTorch provides tensors, autograd, `nn.Linear`/`nn.Embedding` and the optimizer.
 
 > **Status: work in progress (week of 4–10 Dec 2026).** Built and tested so far: the tokenizer, data pipeline,
-> embeddings and causal multi-head self-attention. The Transformer block, the full model, training and generation are
-> next. There are **no training results yet**; this README will only report numbers produced by
+> embeddings, causal multi-head self-attention and the pre-norm Transformer block. The full model, training and
+> generation are next. There are **no training results yet**; this README will only report numbers produced by
 > running the code.
 
 ## What it is
@@ -41,6 +41,7 @@ is in [`docs/architecture.md`](docs/architecture.md), along with the reasoning b
 | Embeddings | `src/model/embeddings.py` | token table + learned (default) or sinusoidal positions |
 | Causal self-attention head | `src/model/attention.py` | `softmax(QKᵀ/√d + mask) V`, written out by hand |
 | Multi-head self-attention | `src/model/attention.py` | 4 heads in parallel via one fused QKV projection, concatenation, output projection |
+| Transformer block | `src/model/block.py` | pre-norm: `x + Attn(LN(x))`, then `x + MLP(LN(x))`; MLP is Linear(C,4C) → GELU → Linear(4C,C) |
 
 ## Setup
 
@@ -59,7 +60,7 @@ python scripts/download_data.py      # fetches Tiny Shakespeare and verifies its
 python -m pytest -q
 ```
 
-The suite currently has 51 tests. Some worth reading:
+The suite currently has 60 tests. Some worth reading:
 
 - `tests/test_attention.py::test_changing_future_tokens_does_not_change_past_outputs`: scrambles every token after
   position *t* and checks the outputs at positions ≤ *t* do not change. This is the causal-mask guarantee.
@@ -73,7 +74,7 @@ The suite currently has 51 tests. Some worth reading:
 - [x] Token and positional embeddings
 - [x] Single-head causal self-attention
 - [x] Multi-head attention
-- [ ] Transformer block (pre-norm, MLP, residuals)
+- [x] Transformer block (pre-norm, MLP, residuals)
 - [ ] GPT model, training loop, checkpoints
 - [ ] Autoregressive generation (temperature, top-k)
 - [ ] Experiments: loss curves, two model sizes, samples before and after training
