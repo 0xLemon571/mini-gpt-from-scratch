@@ -132,3 +132,41 @@ layers see combinations of what different heads found.
 - It agrees with `torch.nn.MultiheadAttention` given the same weights (a test oracle only).
 - The future-token leak test passes for every position, and every head's attention rows sum to 1.
 - `n_embd` not divisible by `n_head` raises an error.
+
+## 6. Transformer block (`src/model/block.py`)
+
+```
+x ─▶ LN1 ─▶ multi-head attention ─▶ + ─▶ LN2 ─▶ MLP ─▶ + ─▶ out        (B, T, C) → (B, T, C)
+└──────────────────────────────────┘  └─────────────────┘   (residual additions)
+```
+
+Attention lets positions exchange information; the MLP (`Linear(C, 4C) → GELU → Linear(4C, C)`) then processes each
+position on its own. **Pre-norm** (LayerNorm before each sub-layer, as in GPT-2) leaves the residual stream
+un-normalised, so gradients pass straight through the additions, which is what lets a stack of blocks train stably.
+
+Measured at the default config (C = 256): MLP **525,568** parameters, two LayerNorms **1,024**, attention 262,400, so
+one block has **789,760**.
+
+**Correctness checks** (`tests/test_block.py`): output equals the hand-written `x + attn(ln1(x))` then `+ mlp(ln2(x))`;
+with both output projections zeroed the block is the identity; the future-token leak test passes; every parameter
+receives a gradient; parameter counts match the formula; dropout is active only in train mode; CPU and MPS agree.
+
+## 7. The GPT model (`src/model/gpt.py`)
+
+```
+idx (B, T) ─▶ embeddings ─▶ N × block ─▶ final LN ─▶ lm_head (C → vocab) ─▶ logits (B, T, vocab)
+```
+
+With targets, the loss is cross-entropy averaged over all `B·T` positions. Choices:
+- **Weight tying:** `lm_head.weight` is the token-embedding table, saving `vocab × C` parameters (16,896 at the default
+  config) and putting input and output characters in one shared space.
+- **Init:** normal(0, 0.02) for linear and embedding weights, zero biases, and the two residual-branch output
+  projections in each block scaled by `1/√(2·n_layer)` (GPT-2) so the residual stream's variance does not grow with depth.
+- Sequences longer than `block_size` raise an error.
+
+Measured at the default config (vocab 66, 4 layers): **3,241,984 parameters** = 82,432 (embeddings) + 4 × 789,760
+(blocks) + 512 (final LN); the head adds none because it is tied.
+
+**Correctness checks** (`tests/test_gpt.py`): logits shape; initial loss within 0.3 of ln(vocab); tying shares storage;
+parameter count matches the formula; no future leak end to end; the model can overfit a single batch (loss falls below
+half its start); the sinusoidal variant runs.
