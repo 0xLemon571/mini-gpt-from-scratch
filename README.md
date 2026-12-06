@@ -4,8 +4,8 @@ A small decoder-only GPT, written in PyTorch to understand how Transformers work
 block and model are implemented by hand. PyTorch provides tensors, autograd, `nn.Linear`/`nn.Embedding` and the optimizer.
 
 > **Status: work in progress (week of 4–10 Dec 2026).** Built and tested so far: the tokenizer, data pipeline,
-> embeddings, causal multi-head self-attention and the pre-norm Transformer block and the full GPT model (3.24M parameters at the default config). Training and
-> generation are next. There are **no training results yet**; this README will only report numbers produced by
+> embeddings, causal multi-head self-attention and the pre-norm Transformer block and the full GPT model (3.24M parameters at the default config). The training loop is written and smoke-tested, but there is no full
+> training run yet; generation is next. There are **no training results yet**; this README will only report numbers produced by
 > running the code.
 
 ## What it is
@@ -60,7 +60,7 @@ python scripts/download_data.py      # fetches Tiny Shakespeare and verifies its
 python -m pytest -q
 ```
 
-The suite currently has 68 tests. Some worth reading:
+The suite currently has 73 tests. Some worth reading:
 
 - `tests/test_attention.py::test_changing_future_tokens_does_not_change_past_outputs`: scrambles every token after
   position *t* and checks the outputs at positions ≤ *t* do not change. This is the causal-mask guarantee.
@@ -76,7 +76,7 @@ The suite currently has 68 tests. Some worth reading:
 - [x] Multi-head attention
 - [x] Transformer block (pre-norm, MLP, residuals)
 - [x] GPT model
-- [ ] Training loop, checkpoints
+- [x] Training loop, checkpoints (`scripts/train.py`; no full training run yet)
 - [ ] Autoregressive generation (temperature, top-k)
 - [ ] Experiments: loss curves, two model sizes, samples before and after training
 
