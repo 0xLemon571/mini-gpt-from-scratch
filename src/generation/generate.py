@@ -30,6 +30,9 @@ def sample_next(logits: torch.Tensor, temperature: float = 1.0, top_k: int | Non
         kth = torch.topk(logits, k).values[:, -1, None]
         logits = logits.masked_fill(logits < kth, float("-inf"))
     probs = F.softmax(logits, dim=-1)
+    if generator is not None and generator.device.type != probs.device.type:
+        # torch.multinomial needs probs on the generator's device (e.g. seeded CPU generator, model on MPS).
+        return torch.multinomial(probs.to(generator.device), 1, generator=generator).to(logits.device)
     return torch.multinomial(probs, 1, generator=generator)
 
 

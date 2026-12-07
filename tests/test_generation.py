@@ -66,3 +66,12 @@ def test_model_mode_restored():
     m = tiny().train()
     generate(m, torch.zeros(1, 1, dtype=torch.long), 3)
     assert m.training
+
+
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="no MPS")
+def test_seeded_cpu_generator_with_model_on_mps():
+    m = tiny().to("mps")
+    idx = torch.zeros(1, 1, dtype=torch.long, device="mps")
+    run = lambda: generate(m, idx, 10, 0.8, 5, torch.Generator().manual_seed(0))
+    a, b = run(), run()
+    assert a.device.type == "mps" and torch.equal(a, b)
