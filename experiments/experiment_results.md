@@ -1,7 +1,8 @@
 # Experiment results
 
 All numbers below were produced by `scripts/train.py` on 2026-12-07 (Apple M2, MPS, torch 2.15.0) and read from
-`checkpoints/default/history.json` (not committed; regenerate with `python scripts/train.py`).
+`checkpoints/<run>/history.json` (not committed; regenerate with `python scripts/train.py`, adding
+`--config config/small.yaml` for run 2).
 
 ## Run 1: default config
 
@@ -35,6 +36,34 @@ All numbers below were produced by `scripts/train.py` on 2026-12-07 (Apple M2, M
 
 Plot: `loss_default.png`. Samples before and after training: `samples_default.md`.
 
-## Run 2: second configuration
+## Run 2: small config (`config/small.yaml`)
 
-Not run yet.
+Same data, steps, batch size, schedule and seed as run 1. Only the model size differs: 2 layers and n_embd 128
+(4 heads of size 32), **438,016 parameters**.
+
+| step | train loss | val loss |
+|---|---|---|
+| 0 | 4.187 | 4.186 |
+| 500 | 2.264 | 2.307 |
+| 1000 | 1.902 | 2.025 |
+| 2000 | 1.623 | 1.809 |
+| 3000 | 1.552 | 1.733 (best) |
+
+Training took 172 s. Validation loss was still falling at the last eval (1.739 at step 2750, 1.733 at 3000), but the
+learning rate had reached its floor, so this run does not show where the small model would end up with more steps.
+
+## Comparison
+
+| | small | default |
+|---|---|---|
+| parameters | 438,016 | 3,241,984 |
+| best val loss | 1.733 | 1.458 |
+| final train loss | 1.552 | 1.165 |
+| val minus train at step 3000 | 0.18 | 0.29 |
+| training time | 172 s | about 650 s (see run 1 note) |
+
+The default model has 7.4 times the parameters, takes roughly 3.8 times as long to train, and reaches a validation
+loss 0.27 nats lower. Its larger train/validation gap shows it overfits more, but it is still clearly better on
+held-out text. This compares two sizes with one seed each; it does not separate the effect of depth from width.
+
+Plot: `loss_comparison.png` (the y-axis starts at 1.0 and stops at 2.6, so the step-0 losses near 4.2 are off the chart).
